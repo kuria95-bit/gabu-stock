@@ -1067,24 +1067,47 @@ async function loadWages() {
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(WAGE_START_DATE + "T00:00:00");
     let totalEarned = 0;
-    for (const d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
+    const statusByDate = new Map();
+    let paymentPool = paymentsReceived;
+
+    // Apply separately recorded payments to the oldest outstanding wage days first.
+    for (const d of new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
       const key = toDateKey(d);
-      const w = wageByDate.get(key);
-      if (!w?.dayOff) totalEarned += Number(w?.amountDue ?? DEFAULT_DAILY_WAGE);
+      const w = wageByDate.get(key) || {};
+      const due = Number(w.amountDue ?? DEFAULT_DAILY_WAGE);
+      if (w.dayOff) {
+        statusByDate.set(key, { dayOff: true, due, paid: 0 });
+        continue;
+      }
+      totalEarned += due;
+      const oldPaid = Math.min(due, Number(w.paidAmount || 0));
+      const remainingDue = Math.max(0, due - oldPaid);
+      const newPaid = Math.min(remainingDue, paymentPool);
+      paymentPool -= newPaid;
+      statusByDate.set(key, { dayOff: false, due, paid: oldPaid + newPaid });
     }
     const owed = Math.max(0, totalEarned - legacyPaid - paymentsReceived);
 
     const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
     const rows = recentKeys.map(key => {
-      const w = wageByDate.get(key) || {};
-      const due = w.amountDue ?? DEFAULT_DAILY_WAGE;
-      let statusHtml;
-      if (w.dayOff) statusHtml = `<span class="muted mono">Day off</span>`;
-      else if ((w.paidAmount || 0) >= due && (w.paidAmount || 0) > 0) statusHtml = `<span class="mono">Ksh ${w.paidAmount} — paid (old record)</span>`;
-      else if ((w.paidAmount || 0) > 0) statusHtml = `<span class="mono">Part paid: Ksh ${w.paidAmount} / ${due}</span>`;
-      else statusHtml = `<span class="mono" style="color:var(--danger, #B23A34);">Not paid · Ksh ${due}</span>`;
+      const status = statusByDate.get(key) || { dayOff: false, due: DEFAULT_DAILY_WAGE, paid: 0 };
+      let statusClass, statusText;
+      if (status.dayOff) {
+        statusClass = "wage-status-off";
+        statusText = "Day off";
+      } else if (status.paid >= status.due) {
+        statusClass = "wage-status-paid";
+        statusText = "✓ Fully paid";
+      } else if (status.paid > 0) {
+        statusClass = "wage-status-partial";
+        statusText = `◐ Partly paid · Ksh ${status.paid} / ${status.due}`;
+      } else {
+        statusClass = "wage-status-unpaid";
+        statusText = `○ Not paid · Ksh ${status.due}`;
+      }
+      const statusHtml = `<span class="wage-status ${statusClass}">${statusText}</span>`;
       return `
-        <div class="ledger-row" data-wage-date="${key}" style="cursor:pointer;">
+        <div class="ledger-row wage-record-row" data-wage-date="${key}" style="cursor:pointer;">
           <div class="label">${dateKeyToLabel(key)}</div>
           ${statusHtml}
         </div>`;
