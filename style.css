@@ -701,3 +701,53 @@ input:focus, select:focus, button:focus-visible {
 .panel-body { padding: 14px; }
 .panel-body > h3:first-child { margin-top: 0; }
 .panel-body .card { margin-top: 10px; }
+
+
+/* Home dashboard — executive summary, clean and restrained */
+.home-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:24px; }
+.home-heading h1 { font-size:1.8rem; margin:5px 0 4px; }
+.home-heading p { margin:0; font-size:.82rem; }
+.home-live { display:flex; align-items:center; gap:6px; color:#0F766E; background:#E4F4F0; border:1px solid #C5E8DF; padding:6px 9px; border-radius:30px; font:600 .63rem Inter,sans-serif; letter-spacing:.07em; }
+.home-live span { width:7px; height:7px; border-radius:50%; background:#0F766E; }
+.home-section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 10px; }
+.home-section-heading h2 { margin:0; font-size:1rem; }
+.home-section-heading > span { color:#8290A0; font-size:.69rem; }
+.home-stock-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:23px; }
+.home-stock-card { min-width:0; border:1px solid #E1E7EF; border-radius:13px; background:#fff; padding:12px 9px; text-align:left; display:flex; flex-direction:column; align-items:flex-start; box-shadow:0 2px 9px rgba(24,36,51,.035); cursor:pointer; }
+.home-stock-card:active,.home-action:active { transform:scale(.985); }
+.home-stock-icon { width:31px; height:31px; display:grid; place-items:center; border-radius:9px; margin-bottom:9px; font-size:1rem; }
+.shoe-icon { background:#EAF0F6; color:#36516D; }
+.cape-icon { background:#E3F3EF; color:#0F766E; }
+.bag-icon { background:#FFF3DE; color:#966316; }
+.home-stock-card strong { font:700 1.45rem "DM Mono",monospace; color:#17324D; line-height:1.2; }
+.home-stock-card small { color:#64748B; font-size:.68rem; margin-top:3px; white-space:nowrap; }
+.home-stock-link { color:#0F766E; font-size:.65rem; font-weight:650; margin-top:10px; }
+.home-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:23px; }
+.home-action { display:flex; align-items:center; gap:10px; text-align:left; border:1px solid #E1E7EF; background:#fff; border-radius:12px; padding:12px 10px; min-width:0; cursor:pointer; box-shadow:0 2px 8px rgba(24,36,51,.025); color:#182433; font:inherit; }
+.action-symbol { flex:0 0 34px; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; font-size:1.1rem; font-weight:700; }
+.teal-symbol { background:#DDF3EF; color:#0F766E; }
+.navy-symbol { background:#EAF0F6; color:#36516D; }
+.blue-symbol { background:#E9F1FA; color:#38618A; }
+.amber-symbol { background:#FFF3DE; color:#966316; }
+.home-action > span:last-child { display:grid; gap:3px; min-width:0; }
+.home-action strong { color:#17324D; font-size:.76rem; }
+.home-action small { color:#718096; font-size:.65rem; line-height:1.3; }
+.home-sales-panel { border:1px solid #E1E7EF; background:#fff; border-radius:15px; padding:15px; box-shadow:0 3px 12px rgba(24,36,51,.035); }
+.home-sales-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.home-sales-head h2 { font-size:1rem; margin:3px 0 0; }
+.home-today-tag { color:#36516D; background:#EAF0F6; border-radius:20px; padding:5px 9px; font-size:.68rem; font-weight:600; }
+.home-sales-panel .alert { margin-bottom:10px; }
+.home-footer-note { color:#94A3B8; text-align:center; font-size:.68rem; margin:22px 0 5px; }
+.home-footer-note span { padding:0 4px; color:#C58B2A; }
+.weekly-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; font-size:.68rem; }
+.weekly-metrics span { display:grid; gap:3px; }
+.weekly-metrics b { color:#17324D; font-size:.7rem; }
+.weekly-more-btn { width:100%; border:1px solid #DCE5ED; background:#F7F9FB; border-radius:10px; padding:12px; margin-top:9px; color:#0F766E; font:650 .78rem Inter,sans-serif; cursor:pointer; }
+.weekly-more-btn span { margin-left:5px; }
+@media (max-width:360px) {
+ .home-stock-grid { gap:6px; }
+ .home-stock-card { padding:10px 7px; }
+ .home-stock-card strong { font-size:1.25rem; }
+ .home-action { padding:10px 8px; gap:7px; }
+ .weekly-metrics { font-size:.62rem; }
+}
