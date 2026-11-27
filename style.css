@@ -504,3 +504,24 @@ input:focus, select:focus, button:focus-visible {
   line-height: 1.25;
   margin-top: 3px;
 }
+
+
+/* ---------- Wage payment status colours ---------- */
+.wage-record-row { border-left: 4px solid transparent; gap: 8px; }
+.wage-status {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 5px 9px; border-radius: 999px; font-size: 0.68rem;
+  line-height: 1.25; font-weight: 750; white-space: nowrap; text-align: right;
+}
+.wage-status-paid { color: #176B42; background: #DDF4E7; border: 1px solid #A9DEC0; }
+.wage-status-partial { color: #925400; background: #FFF0C2; border: 1px solid #F0D27A; }
+.wage-status-unpaid { color: #A52B32; background: #FCE4E4; border: 1px solid #F2B8BB; }
+.wage-status-off { color: #596579; background: #E9EDF2; border: 1px solid #D3DAE3; }
+.wage-record-row:has(.wage-status-paid) { border-left-color: #27A366; }
+.wage-record-row:has(.wage-status-partial) { border-left-color: #E6A323; }
+.wage-record-row:has(.wage-status-unpaid) { border-left-color: #D64B52; }
+.wage-record-row:has(.wage-status-off) { border-left-color: #9AA5B3; }
+@media (max-width: 390px) {
+  .wage-record-row { align-items: flex-start; }
+  .wage-status { white-space: normal; max-width: 58%; }
+}
