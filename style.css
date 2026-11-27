@@ -487,3 +487,20 @@ input:focus, select:focus, button:focus-visible {
     flex-direction: column;
   }
 }
+
+
+.wage-owed-card {
+  background: var(--paper, #f7f7f2);
+  border: 1px solid var(--line, #deded6);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.wage-owed-amount {
+  color: var(--green-deep, #245b43);
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 3px;
+}
