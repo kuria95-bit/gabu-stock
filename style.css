@@ -666,3 +666,38 @@ input:focus, select:focus, button:focus-visible {
   .content { padding-top: 28px; }
   .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: min(100%, 720px); border-left: 1px solid #E1E7EF; border-right: 1px solid #E1E7EF; border-radius: 16px 16px 0 0; }
 }
+
+
+/* Money area: progressive disclosure keeps the screen calm */
+.panel-toggle {
+  margin: 12px 0;
+  border: 1px solid #E1E7EF;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(24,36,51,.035);
+  overflow: hidden;
+}
+.panel-toggle > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  cursor: pointer;
+}
+.panel-toggle > summary::-webkit-details-marker { display: none; }
+.panel-toggle > summary > span:nth-child(2) { display: grid; gap: 4px; flex: 1; }
+.panel-toggle > summary strong { color: #17324D; font-size: .92rem; }
+.panel-toggle > summary small { color: #718096; font-size: .75rem; }
+.panel-number {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border-radius: 10px; background: #EAF0F6; color: #36516D;
+  font: 600 .72rem var(--font-mono);
+}
+.panel-toggle[open] > summary { border-bottom: 1px solid #E8EDF3; }
+.panel-toggle[open] .panel-number { background: #DDF3EF; color: #0F766E; }
+.panel-chevron { color: #718096; font-size: 1.15rem; transition: transform .18s ease; }
+.panel-toggle[open] .panel-chevron { transform: rotate(180deg); }
+.panel-body { padding: 14px; }
+.panel-body > h3:first-child { margin-top: 0; }
+.panel-body .card { margin-top: 10px; }
