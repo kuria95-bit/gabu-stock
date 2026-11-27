@@ -199,38 +199,66 @@ function escapeHtml(str) {
 
 function renderOverview() {
   const inStockShoes = shoesCache.filter(s => s.status === "in_stock").length;
+  const soldShoes = shoesCache.filter(s => s.status === "sold").length;
   const totalCapes = capesStock.normal + capesStock.expensive + capesStock.standing + capesStock.round;
+  const totalBags = Number(handbagsStock.total || 0);
 
   contentEl.innerHTML = `
-    <div class="eyebrow">${shopConfig.name}</div>
-    <h1>Today at a glance</h1>
-    <p class="muted">Live stock across all categories.</p>
-
-    <div class="row" style="margin-top:14px;">
-      <div class="card" style="text-align:center;">
-        <div class="mono" style="font-size:1.6rem; color:var(--green-deep);">${inStockShoes}</div>
-        <div class="muted">Shoes in stock</div>
+    <div class="home-heading">
+      <div>
+        <div class="eyebrow">GABU MTUMBA COLLECTION</div>
+        <h1>Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}</h1>
+        <p class="muted">${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} · Shop overview</p>
       </div>
-      <div class="card" style="text-align:center;">
-        <div class="mono" style="font-size:1.6rem; color:var(--green-deep);">${totalCapes}</div>
-        <div class="muted">Capes total</div>
-      </div>
-      <div class="card" style="text-align:center;">
-        <div class="mono" style="font-size:1.6rem; color:var(--green-deep);">${handbagsStock.total}</div>
-        <div class="muted">Handbags</div>
-      </div>
+      <div class="home-live"><span></span> LIVE</div>
     </div>
 
-    <h2 style="margin-top:18px;">Today's sales</h2>
-    <div id="today-sales-box"><div class="loading-dots">Loading…</div></div>
-
-    <div style="margin-top:18px;">
-      <button class="btn btn-gold" id="eod-btn">View end-of-day summary</button>
+    <div class="home-section-heading"><h2>Stock overview</h2><span>Current quantity</span></div>
+    <div class="home-stock-grid">
+      <button class="home-stock-card" data-home-tab="shoes">
+        <span class="home-stock-icon shoe-icon">👟</span>
+        <strong>${inStockShoes}</strong><small>Shoes in stock</small><span class="home-stock-link">View stock ›</span>
+      </button>
+      <button class="home-stock-card" data-home-tab="stock">
+        <span class="home-stock-icon cape-icon">▦</span>
+        <strong>${totalCapes}</strong><small>Capes</small><span class="home-stock-link">View stock ›</span>
+      </button>
+      <button class="home-stock-card" data-home-tab="stock">
+        <span class="home-stock-icon bag-icon">▣</span>
+        <strong>${totalBags}</strong><small>Handbags</small><span class="home-stock-link">View stock ›</span>
+      </button>
     </div>
+
+    <div class="home-section-heading"><h2>Quick actions</h2><span>Common tasks</span></div>
+    <div class="home-actions">
+      ${canEdit() ? `
+        <button class="home-action" id="home-add-shoe"><span class="action-symbol teal-symbol">＋</span><span><strong>Add a shoe</strong><small>Register new item</small></span></button>
+        <button class="home-action" data-home-tab="stock"><span class="action-symbol navy-symbol">↕</span><span><strong>Update stock</strong><small>Capes and handbags</small></span></button>
+      ` : ""}
+      <button class="home-action" data-home-tab="shoes"><span class="action-symbol blue-symbol">◉</span><span><strong>Browse shoes</strong><small>View available pairs</small></span></button>
+      <button class="home-action" id="home-eod"><span class="action-symbol amber-symbol">▤</span><span><strong>Daily report</strong><small>Review today's activity</small></span></button>
+    </div>
+
+    <div class="home-sales-panel">
+      <div class="home-sales-head">
+        <div><div class="eyebrow">TODAY'S PERFORMANCE</div><h2>Sales activity</h2></div>
+        <span class="home-today-tag">Today</span>
+      </div>
+      <div id="today-sales-box"><div class="loading-dots">Loading today's sales…</div></div>
+    </div>
+
+    <div class="home-footer-note">Gabu Stock <span>·</span> Retail operations</div>
   `;
 
+  contentEl.querySelectorAll("[data-home-tab]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.homeTab;
+      render();
+    });
+  });
+  document.getElementById("home-add-shoe")?.addEventListener("click", openAddShoeModal);
+  document.getElementById("home-eod").addEventListener("click", showEndOfDay);
   loadTodaySales();
-  document.getElementById("eod-btn").addEventListener("click", showEndOfDay);
 }
 
 async function loadTodaySales() {
@@ -1010,23 +1038,35 @@ async function loadWeeklySummary() {
 
   const sortedKeys = [...weeks.keys()].sort().reverse(); // most recent week first
 
-  box.innerHTML = sortedKeys.map(key => {
+  const visibleCount = 3;
+  const makeWeekRow = key => {
     const wk = weeks.get(key);
     const label = `${wk.start.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${wk.end.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
     return `
-      <div class="ledger-row" data-week-key="${key}" style="cursor:pointer; flex-direction:column; align-items:stretch; gap:4px;">
+      <div class="ledger-row weekly-row" data-week-key="${key}" style="cursor:pointer; flex-direction:column; align-items:stretch; gap:5px;">
         <div class="label">${label}</div>
-        <div class="mono muted" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-          <span>Revenue: Ksh ${wk.revenue.toLocaleString()}</span>
-          <span>Wages: Ksh ${wk.wages.toLocaleString()}</span>
-          <span>Expenses: Ksh ${wk.expenses.toLocaleString()}</span>
+        <div class="mono muted weekly-metrics">
+          <span>Revenue <b>Ksh ${wk.revenue.toLocaleString()}</b></span>
+          <span>Wages <b>Ksh ${wk.wages.toLocaleString()}</b></span>
+          <span>Expenses <b>Ksh ${wk.expenses.toLocaleString()}</b></span>
         </div>
       </div>`;
-  }).join("") || `<p class="muted">No records yet.</p>`;
+  };
+  const renderWeekList = expanded => {
+    const shown = expanded ? sortedKeys : sortedKeys.slice(0, visibleCount);
+    box.innerHTML = shown.map(makeWeekRow).join("") || `<p class="muted">No records yet.</p>`;
+    if (sortedKeys.length > visibleCount) {
+      box.insertAdjacentHTML("beforeend", `
+        <button class="weekly-more-btn" id="weekly-more-btn">${expanded ? "Show fewer weeks" : `View more weeks · ${sortedKeys.length - visibleCount} older`} <span>${expanded ? "⌃" : "⌄"}</span></button>
+      `);
+      document.getElementById("weekly-more-btn").addEventListener("click", () => renderWeekList(!expanded));
+    }
+    box.querySelectorAll("[data-week-key]").forEach(row => {
+      row.addEventListener("click", () => openWeekDetailModal(weeks.get(row.dataset.weekKey)));
+    });
+  };
+  renderWeekList(false);
 
-  box.querySelectorAll("[data-week-key]").forEach(row => {
-    row.addEventListener("click", () => openWeekDetailModal(weeks.get(row.dataset.weekKey)));
-  });
 }
 
 function openWeekDetailModal(wk) {
