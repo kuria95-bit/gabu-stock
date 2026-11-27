@@ -1071,7 +1071,7 @@ async function loadWages() {
     let paymentPool = paymentsReceived;
 
     // Apply separately recorded payments to the oldest outstanding wage days first.
-    for (const d of new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
+    for (let d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
       const key = toDateKey(d);
       const w = wageByDate.get(key) || {};
       const due = Number(w.amountDue ?? DEFAULT_DAILY_WAGE);
