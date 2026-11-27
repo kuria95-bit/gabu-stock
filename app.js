@@ -782,58 +782,72 @@ let revenueChartInstance = null;
 
 async function renderMoney() {
   contentEl.innerHTML = `
-    <div class="eyebrow">Business overview</div>
+    <div class="eyebrow">Business tools</div>
     <h1>Money</h1>
-    <p class="muted">Revenue trend, shop expenses, and wages owed.</p>
+    <p class="muted">Open only the records you need.</p>
 
-    <h3 style="margin-top:16px;">Last 7 days — sales revenue</h3>
-    <div class="card">
-      <canvas id="revenue-chart" height="180"></canvas>
-    </div>
+    <details class="panel-toggle" open>
+      <summary><span class="panel-number">01</span><span><strong>Business performance</strong><small>Sales trend and weekly report</small></span><b class="panel-chevron">⌄</b></summary>
+      <div class="panel-body">
+        <h3>Last 7 days — sales revenue</h3>
+        <div class="card"><canvas id="revenue-chart" height="180"></canvas></div>
+        <h3 style="margin-top:16px;">Weekly summary</h3>
+        <p class="muted" style="margin-top:-6px;">Revenue, wages, and expenses since ${dateKeyToLabel(WAGE_START_DATE)}. Tap a week to see each day.</p>
+        <div id="weekly-summary-list"><div class="loading-dots">Loading…</div></div>
+      </div>
+    </details>
 
-    <h3 style="margin-top:16px;">Weekly summary</h3>
-    <p class="muted" style="margin-top:-6px;">Revenue, wages, and expenses since ${dateKeyToLabel(WAGE_START_DATE)}. Tap a week to see each day.</p>
-    <div id="weekly-summary-list"><div class="loading-dots">Loading…</div></div>
+    <details class="panel-toggle">
+      <summary><span class="panel-number">02</span><span><strong>My wages</strong><small>Daily records and payments received</small></span><b class="panel-chevron">⌄</b></summary>
+      <div class="panel-body">
+        <div class="card" id="wages-card"><div class="loading-dots">Loading…</div></div>
+      </div>
+    </details>
 
-    <h3 style="margin-top:16px;">Daily wages</h3>
-    <div class="card" id="wages-card"><div class="loading-dots">Loading…</div></div>
+    <details class="panel-toggle">
+      <summary><span class="panel-number">03</span><span><strong>Cash &amp; transfers</strong><small>Cash to send and money sent to owner</small></span><b class="panel-chevron">⌄</b></summary>
+      <div class="panel-body">
+        <h3>Cash to send</h3>
+        <div class="card" id="cash-card"><div class="loading-dots">Loading…</div></div>
+        <h3 style="margin-top:16px;">Money sent to owner</h3>
+        <div class="card">
+          ${canEdit() ? `
+            <label for="send-amount">Amount sent (Ksh)</label>
+            <input type="number" id="send-amount" placeholder="e.g. 2000" />
+            <label for="send-date" style="margin-top:8px;">Date sent</label>
+            <input type="date" id="send-date" value="${todayKey()}" max="${todayKey()}" />
+            <label for="send-method" style="margin-top:8px;">How it was sent</label>
+            <select id="send-method">
+              <option value="Paybill">Paybill</option>
+              <option value="M-Pesa (direct)">M-Pesa (direct)</option>
+              <option value="Other">Other</option>
+            </select>
+            <label for="send-note" style="margin-top:8px;">Note</label>
+            <input type="text" id="send-note" placeholder="e.g. Cash sales for the day, wage 300 taken" />
+            <div class="spacer"></div>
+            <button class="btn btn-primary" id="add-send-btn">Save money sent</button>
+          ` : ""}
+        </div>
+        <div id="sent-list"><div class="loading-dots">Loading…</div></div>
+      </div>
+    </details>
 
-    <h3 style="margin-top:16px;">Cash to send</h3>
-    <div class="card" id="cash-card"><div class="loading-dots">Loading…</div></div>
-
-    <h3 style="margin-top:16px;">Money sent to owner</h3>
-    <div class="card">
-      ${canEdit() ? `
-        <label for="send-amount">Amount sent (Ksh)</label>
-        <input type="number" id="send-amount" placeholder="e.g. 2000" />
-        <label for="send-date" style="margin-top:8px;">Date sent</label>
-        <input type="date" id="send-date" value="${todayKey()}" max="${todayKey()}" />
-        <label for="send-method" style="margin-top:8px;">How it was sent</label>
-        <select id="send-method">
-          <option value="Paybill">Paybill</option>
-          <option value="M-Pesa (direct)">M-Pesa (direct)</option>
-          <option value="Other">Other</option>
-        </select>
-        <label for="send-note" style="margin-top:8px;">Note</label>
-        <input type="text" id="send-note" placeholder="e.g. Cash sales for the day, wage 300 taken" />
-        <div class="spacer"></div>
-        <button class="btn btn-primary" id="add-send-btn">Save money sent</button>
-      ` : ""}
-    </div>
-    <div id="sent-list"><div class="loading-dots">Loading…</div></div>
-
-    <h3 style="margin-top:16px;">Expenses</h3>
-    <div class="card">
-      ${canEdit() ? `
-        <label for="exp-desc">What was it for?</label>
-        <input type="text" id="exp-desc" placeholder="e.g. Soap, transport" />
-        <label for="exp-amount">Amount (Ksh)</label>
-        <input type="number" id="exp-amount" placeholder="e.g. 100" />
-        <div class="spacer"></div>
-        <button class="btn btn-primary" id="add-expense-btn">Add expense</button>
-      ` : ""}
-    </div>
-    <div id="expenses-list"><div class="loading-dots">Loading…</div></div>
+    <details class="panel-toggle">
+      <summary><span class="panel-number">04</span><span><strong>Expenses</strong><small>Record and review shop expenses</small></span><b class="panel-chevron">⌄</b></summary>
+      <div class="panel-body">
+        <div class="card">
+          ${canEdit() ? `
+            <label for="exp-desc">What was it for?</label>
+            <input type="text" id="exp-desc" placeholder="e.g. Soap, transport" />
+            <label for="exp-amount">Amount (Ksh)</label>
+            <input type="number" id="exp-amount" placeholder="e.g. 100" />
+            <div class="spacer"></div>
+            <button class="btn btn-primary" id="add-expense-btn">Add expense</button>
+          ` : ""}
+        </div>
+        <div id="expenses-list"><div class="loading-dots">Loading…</div></div>
+      </div>
+    </details>
   `;
 
   document.getElementById("add-expense-btn")?.addEventListener("click", addExpense);
@@ -1156,10 +1170,6 @@ async function loadWages() {
       : `<p class="muted">No wage payments recorded yet.</p>`;
 
     box.innerHTML = `
-      <div class="wage-owed-card">
-        <div class="muted">Still owed to me</div>
-        <div class="wage-owed-amount">Ksh ${owed.toLocaleString()}</div>
-      </div>
       <div class="wage-section-head">
         <div>
           <div class="label">Daily wage records</div>
