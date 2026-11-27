@@ -456,3 +456,34 @@ input:focus, select:focus, button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+
+/* ---------- Daily wage section ---------- */
+.wage-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.wage-section-head .label {
+  font-weight: 700;
+  color: var(--green-deep);
+}
+
+.wage-daily-list .ledger-row {
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.wage-daily-list .ledger-row .label {
+  line-height: 1.35;
+}
+
+@media (max-width: 380px) {
+  .wage-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
