@@ -1047,16 +1047,32 @@ async function loadWages() {
     ]);
 
     const wageByDate = new Map();
+    let legacyPaid = 0;
     wageSnap.forEach(d => {
       const w = d.data();
       wageByDate.set(w.date || d.id, w);
+      legacyPaid += Number(w.paidAmount || 0);
     });
 
     const paymentRows = [];
+    let paymentsReceived = 0;
     paymentsSnap.forEach(d => {
       const p = d.data();
-      paymentRows.push({ date: p.date || "", amount: p.amount || 0, note: p.note || "" });
+      const amount = Number(p.amount || 0);
+      paymentsReceived += amount;
+      paymentRows.push({ date: p.date || "", amount, note: p.note || "" });
     });
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = new Date(WAGE_START_DATE + "T00:00:00");
+    let totalEarned = 0;
+    for (const d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
+      const key = toDateKey(d);
+      const w = wageByDate.get(key);
+      if (!w?.dayOff) totalEarned += Number(w?.amountDue ?? DEFAULT_DAILY_WAGE);
+    }
+    const owed = Math.max(0, totalEarned - legacyPaid - paymentsReceived);
 
     const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
     const rows = recentKeys.map(key => {
@@ -1080,6 +1096,10 @@ async function loadWages() {
       : `<p class="muted">No wage payments recorded yet.</p>`;
 
     box.innerHTML = `
+      <div class="wage-owed-card">
+        <div class="muted">Still owed to me</div>
+        <div class="wage-owed-amount">Ksh ${owed.toLocaleString()}</div>
+      </div>
       <div class="wage-section-head">
         <div>
           <div class="label">Daily wage records</div>
