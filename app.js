@@ -133,6 +133,8 @@ function render() {
   else if (activeTab === "stock") renderStock();
   else if (activeTab === "variance") renderVariance();
   else if (activeTab === "money") renderMoney();
+  else if (activeTab === "more") renderMore();
+  else if (activeTab === "variance") renderVariance();
   else if (activeTab === "settings") renderSettings();
 }
 
@@ -662,6 +664,41 @@ async function handleStockAdjust(category, subtype, action) {
     await logTransaction({ type: "restock", category, subtype, qty, timestamp: entryTimestamp(dateKey) });
     toast(isPastDateKey(dateKey) ? `Restocked +${qty} on ${dateKeyToLabel(dateKey)}` : `Restocked +${qty}`);
   }
+}
+
+function renderMore() {
+  contentEl.innerHTML = `
+    <div class="eyebrow">Workspace</div>
+    <h1>More tools</h1>
+    <p class="muted">Reports, checks and account controls.</p>
+
+    <button class="menu-tile" id="open-variance">
+      <span class="menu-icon menu-icon-amber">✓</span>
+      <span class="menu-copy"><strong>Stock check</strong><small>Compare shelf count with the system</small></span>
+      <span class="menu-arrow">›</span>
+    </button>
+
+    <button class="menu-tile" id="open-settings">
+      <span class="menu-icon menu-icon-slate">⚙</span>
+      <span class="menu-copy"><strong>History &amp; settings</strong><small>Sales history, staff access and account</small></span>
+      <span class="menu-arrow">›</span>
+    </button>
+
+    <div class="more-account">
+      <div class="muted">Signed in as</div>
+      <strong>${escapeHtml(profile.name || "Staff")}</strong>
+      <span>${escapeHtml((profile.role || "viewer").toUpperCase())}</span>
+    </div>
+  `;
+
+  document.getElementById("open-variance").addEventListener("click", () => {
+    activeTab = "variance";
+    render();
+  });
+  document.getElementById("open-settings").addEventListener("click", () => {
+    activeTab = "settings";
+    render();
+  });
 }
 
 // ============================================================
