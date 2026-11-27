@@ -758,7 +758,7 @@ async function renderMoney() {
     <p class="muted" style="margin-top:-6px;">Revenue, wages, and expenses since ${dateKeyToLabel(WAGE_START_DATE)}. Tap a week to see each day.</p>
     <div id="weekly-summary-list"><div class="loading-dots">Loading…</div></div>
 
-    <h3 style="margin-top:16px;">Wages</h3>
+    <h3 style="margin-top:16px;">Daily wages</h3>
     <div class="card" id="wages-card"><div class="loading-dots">Loading…</div></div>
 
     <h3 style="margin-top:16px;">Cash to send</h3>
@@ -1038,73 +1038,16 @@ function recentDateKeys(days, oldestFirst = false) {
 async function loadWages() {
   const box = document.getElementById("wages-card");
   if (!box) return;
-  box.innerHTML = `<div class="loading-dots">Loading…</div>`;
-
-  const [wageSnap, paymentsSnap] = await Promise.all([
-    getDocs(query(collection(db, "wage_entries"), where("date", ">=", WAGE_START_DATE), orderBy("date", "asc"))),
-    getDocs(query(collection(db, "wage_payments"), where("date", ">=", WAGE_START_DATE), orderBy("date", "asc")))
-  ]);
-
-  const wageByDate = new Map();
-  let legacyPaid = 0;
-  wageSnap.forEach(d => {
-    const w = d.data();
-    wageByDate.set(w.date || d.id, w);
-    legacyPaid += w.paidAmount || 0;
-  });
-
-  const paymentRows = [];
-  let paymentsReceived = 0;
-  paymentsSnap.forEach(d => {
-    const p = d.data();
-    paymentsReceived += p.amount || 0;
-    paymentRows.push({ date: p.date || "", amount: p.amount || 0, note: p.note || "" });
-  });
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startDate = new Date(WAGE_START_DATE + "T00:00:00");
-  let totalEarned = 0;
-  for (const d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
-    const key = toDateKey(d);
-    const w = wageByDate.get(key);
-    if (!w?.dayOff) totalEarned += w?.amountDue ?? DEFAULT_DAILY_WAGE;
-  }
-
-  const totalPaid = legacyPaid + paymentsReceived;
-  const owed = Math.max(0, totalEarned - totalPaid);
-  const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
-  const rows = recentKeys.map(key => {
-    const w = wageByDate.get(key) || {};
-    const due = w.amountDue ?? DEFAULT_DAILY_WAGE;
-    let statusHtml;
-    if (w.dayOff) statusHtml = `<span class="muted mono">Day off</span>`;
-    else if ((w.paidAmount || 0) >= due) statusHtml = `<span class="mono">Ksh ${w.paidAmount} — paid (old record)</span>`;
-    else if ((w.paidAmount || 0) > 0) statusHtml = `<span class="mono">Part paid: Ksh ${w.paidAmount} / ${due}</span>`;
-    else statusHtml = `<span class="mono" style="color:var(--danger, #B23A34);">Not paid · Ksh ${due}</span>`;
-    return `
-      <div class="ledger-row" data-wage-date="${key}" style="cursor:pointer;">
-        <div class="label">${dateKeyToLabel(key)}</div>
-        ${statusHtml}
-      </div>`;
-  }).join("");
-
-  const recentPayments = paymentRows.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
-  const paymentHistory = recentPayments.length
-    ? recentPayments.map(p => `<div class="ledger-row"><div class="label">${dateKeyToLabel(p.date)}${p.note ? ` · ${escapeHtml(p.note)}` : ""}</div><div class="mono">+ Ksh ${p.amount.toLocaleString()}</div></div>`).join("")
-    : `<p class="muted">No wage payments recorded yet.</p>`;
-
   box.innerHTML = `
-    <div class="alert ${owed > 0 ? "alert-danger" : "alert-good"} mono">
-      ${owed > 0 ? `Ksh ${owed.toLocaleString()} owed to you` : "All caught up — nothing owed"}
+    <div class="wage-section-head">
+      <div>
+        <div class="label">Daily wage records</div>
+        <div class="muted">Ksh ${DEFAULT_DAILY_WAGE} per working day</div>
+      </div>
+      ${canEdit() ? `<button class="btn btn-primary btn-sm" id="record-payment-btn">+ Record payment</button>` : ""}
     </div>
-    <div class="ledger-row"><div class="label">Total wages earned</div><div class="mono">Ksh ${totalEarned.toLocaleString()}</div></div>
-    <div class="ledger-row"><div class="label">Total payments received</div><div class="mono">Ksh ${totalPaid.toLocaleString()}</div></div>
-    ${canEdit() ? `<button class="btn btn-outline btn-sm" id="record-payment-btn" style="margin-top:8px;">Record a payment</button>` : ""}
-    <h4 style="margin:14px 0 6px;">Daily wage records</h4>
-    <p class="muted" style="font-size:0.78rem;">Each day stays Not paid. Payments are recorded separately and only reduce your overall balance.</p>
-    <div>${rows}</div>
-    <h4 style="margin:14px 0 6px;">Recent payments received</h4>
+    <div class="wage-daily-list">${rows}</div>
+    <h4 style="margin:18px 0 6px;">Payments received</h4>
     <div>${paymentHistory}</div>
   `;
 
@@ -1144,26 +1087,51 @@ async function openWageDayModal(dateKey) {
 }
 
 async function recordPayment() {
-  const amountStr = window.prompt("How much did your boss pay you? (Ksh)", "");
-  if (amountStr === null) return;
-  const amount = Number(amountStr);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    toast("Enter a valid payment amount");
-    return;
-  }
+  openModal(`
+    <div class="modal-head">
+      <h2>Record payment received</h2>
+      <button class="modal-close" id="close-payment-modal">✕</button>
+    </div>
+    <p class="muted">Enter the amount your boss has paid. Your daily wage records will stay unchanged.</p>
+    <form id="wage-payment-form">
+      <label for="wage-payment-amount">Amount received (Ksh)</label>
+      <input type="number" id="wage-payment-amount" min="1" step="1" placeholder="e.g. 500" required />
+      <label for="wage-payment-date">Date received</label>
+      <input type="date" id="wage-payment-date" value="${todayKey()}" max="${todayKey()}" required />
+      <label for="wage-payment-note">Note (optional)</label>
+      <input type="text" id="wage-payment-note" placeholder="e.g. Part payment" />
+      <div class="spacer"></div>
+      <button type="submit" class="btn btn-primary" id="save-wage-payment">Save payment</button>
+    </form>
+  `);
 
-  const date = window.prompt("Payment date (YYYY-MM-DD)", todayKey());
-  if (date === null) return;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
-    toast("Enter the date as YYYY-MM-DD");
-    return;
-  }
+  document.getElementById("close-payment-modal")?.addEventListener("click", closeModal);
+  document.getElementById("wage-payment-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const amount = Number(document.getElementById("wage-payment-amount").value);
+    const date = document.getElementById("wage-payment-date").value;
+    const note = document.getElementById("wage-payment-note").value.trim();
+    if (!Number.isFinite(amount) || amount <= 0 || !date) {
+      toast("Enter a valid amount and date");
+      return;
+    }
 
-  await addDoc(collection(db, "wage_payments"), {
-    date, amount, createdAt: serverTimestamp(), loggedBy: currentUser.uid
+    const saveBtn = document.getElementById("save-wage-payment");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
+    try {
+      await addDoc(collection(db, "wage_payments"), {
+        date, amount, note, createdAt: serverTimestamp(), loggedBy: currentUser.uid
+      });
+      closeModal();
+      toast("Payment recorded");
+      loadWages();
+    } catch (err) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save payment";
+      toast("Couldn't save payment: " + err.message);
+    }
   });
-  toast(`Recorded Ksh ${amount.toLocaleString()} received. Daily unpaid records were not changed.`);
-  loadWages();
 }
 
 // ---------- Cash to send: cash sales - wages taken - expenses - already sent ----------
