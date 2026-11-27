@@ -525,3 +525,144 @@ input:focus, select:focus, button:focus-visible {
   .wage-record-row { align-items: flex-start; }
   .wage-status { white-space: normal; max-width: 58%; }
 }
+
+
+/* ============================================================
+   GABU UI REFRESH — professional retail operations palette
+   Navy = structure | teal = primary actions | amber = attention
+   red = exceptions | slate = supporting information
+   ============================================================ */
+:root {
+  --ink: #182433;
+  --ink-soft: #64748B;
+  --paper: #F3F5F8;
+  --paper-raised: #FFFFFF;
+  --line: #E1E7EF;
+  --green: #0F766E;
+  --green-deep: #17324D;
+  --gold: #C58B2A;
+  --gold-soft: #FFF3D8;
+  --red: #B54747;
+  --red-soft: #FCE8E8;
+  --good: #16805D;
+  --good-soft: #E2F4EC;
+  --radius: 14px;
+  --shadow: 0 3px 14px rgba(24, 36, 51, .055);
+}
+
+body { background: var(--paper); color: var(--ink); }
+.topbar {
+  background: #17324D;
+  padding: 15px 18px;
+  box-shadow: 0 2px 10px rgba(16, 35, 55, .12);
+}
+.topbar .brand { font-size: 1.08rem; letter-spacing: -.02em; }
+.topbar .brand .dot { background: #39B7A5; width: 9px; height: 9px; }
+.topbar .who { color: #D9E5EF; }
+.content { max-width: 720px; padding: 20px 16px 108px; }
+h1, h2, h3 { color: #17324D; letter-spacing: -.025em; }
+h1 { font-size: 1.55rem; margin-bottom: 6px; }
+h2 { font-size: 1.16rem; }
+.eyebrow { color: #0F766E; letter-spacing: .11em; }
+.muted { color: #64748B; }
+.card {
+  border-color: #E1E7EF;
+  border-radius: 14px;
+  box-shadow: 0 3px 14px rgba(24, 36, 51, .045);
+  padding: 16px;
+}
+.ledger-row {
+  border-color: #E5EAF0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(24,36,51,.025);
+  padding: 13px 14px;
+}
+.btn { border-radius: 10px; min-height: 44px; }
+.btn-primary { background: #0F766E; color: #fff; }
+.btn-primary:active { background: #115E59; }
+.btn-gold { background: #F0B64B; color: #263548; }
+.btn-outline { border-color: #B8C6D5; color: #17324D; background: #fff; }
+.btn-danger { background: #B54747; }
+input, select {
+  border-color: #D7E0EA;
+  border-radius: 10px;
+  min-height: 44px;
+}
+input:focus, select:focus, button:focus-visible {
+  outline: 2px solid #36A99A;
+  outline-offset: 2px;
+}
+.tabbar {
+  background: rgba(255,255,255,.97);
+  border-top: 1px solid #E1E7EF;
+  box-shadow: 0 -5px 20px rgba(24,36,51,.055);
+  padding-top: 5px;
+}
+.tabbar button {
+  color: #718096;
+  font-size: .7rem;
+  font-weight: 550;
+  padding: 8px 3px 7px;
+  gap: 2px;
+}
+.tabbar button .icon { font-size: 1.2rem; line-height: 1.2; }
+.tabbar button.active { color: #0F766E; font-weight: 750; }
+.tabbar button.active .icon::after { background: #0F766E; width: 5px; height: 5px; }
+.alert { border-radius: 11px; }
+.alert-info { background: #EAF1F8; border-color: #B9CADB; color: #29445F; }
+.alert-good { background: #E2F4EC; border-color: #A9DCC6; color: #176B4C; }
+.alert-danger { background: #FCE8E8; border-color: #E9B8B8; color: #A43D3D; }
+.modal-sheet {
+  border: 1px solid #E1E7EF;
+  box-shadow: 0 -8px 35px rgba(18,35,52,.12);
+}
+.login-wrap { background: #F3F5F8; }
+.login-card { border-color: #E1E7EF; border-radius: 18px; }
+.login-card .dot-row span { background: #0F766E; }
+.login-card .dot-row span:nth-child(2) { background: #17324D; }
+.login-card .dot-row span:nth-child(3) { background: #D59B3A; }
+
+/* Clear, tappable shortcuts inside More */
+.menu-tile {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 16px;
+  margin: 12px 0;
+  border: 1px solid #E1E7EF;
+  border-radius: 14px;
+  background: #fff;
+  color: #182433;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  font: inherit;
+}
+.menu-tile:active { transform: scale(.99); background: #F8FAFC; }
+.menu-icon {
+  width: 42px; height: 42px; flex: 0 0 42px;
+  display: grid; place-items: center;
+  border-radius: 12px; font-size: 1.15rem; font-weight: 800;
+}
+.menu-icon-amber { background: #FFF3D8; color: #9A6716; }
+.menu-icon-slate { background: #EAF0F6; color: #36516D; }
+.menu-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.menu-copy strong { font-size: .93rem; color: #17324D; }
+.menu-copy small { font-size: .76rem; color: #718096; line-height: 1.4; }
+.menu-arrow { color: #94A3B8; font-size: 1.5rem; }
+.more-account {
+  margin-top: 24px; padding: 15px;
+  border: 1px solid #E1E7EF; border-radius: 13px;
+  background: #EAF0F6; display: grid; gap: 4px;
+}
+.more-account strong { color: #17324D; }
+.more-account span { color: #64748B; font:  .72rem var(--font-mono); }
+.wage-status-paid { color: #176B4C; background: #E2F4EC; border-color: #A9DCC6; }
+.wage-status-partial { color: #8B5A0A; background: #FFF3D8; border-color: #F0D49A; }
+.wage-status-unpaid { color: #A43D3D; background: #FCE8E8; border-color: #E9B8B8; }
+.wage-status-off { color: #526174; background: #EDF1F5; border-color: #D7E0EA; }
+@media (min-width: 700px) {
+  .content { padding-top: 28px; }
+  .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: min(100%, 720px); border-left: 1px solid #E1E7EF; border-right: 1px solid #E1E7EF; border-radius: 16px 16px 0 0; }
+}
