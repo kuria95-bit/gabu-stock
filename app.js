@@ -1038,24 +1038,69 @@ function recentDateKeys(days, oldestFirst = false) {
 async function loadWages() {
   const box = document.getElementById("wages-card");
   if (!box) return;
-  box.innerHTML = `
-    <div class="wage-section-head">
-      <div>
-        <div class="label">Daily wage records</div>
-        <div class="muted">Ksh ${DEFAULT_DAILY_WAGE} per working day</div>
-      </div>
-      ${canEdit() ? `<button class="btn btn-primary btn-sm" id="record-payment-btn">+ Record payment</button>` : ""}
-    </div>
-    <div class="wage-daily-list">${rows}</div>
-    <h4 style="margin:18px 0 6px;">Payments received</h4>
-    <div>${paymentHistory}</div>
-  `;
+  box.innerHTML = `<div class="loading-dots">Loading…</div>`;
 
-  box.querySelectorAll("[data-wage-date]").forEach(row => {
-    row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate));
-  });
-  document.getElementById("record-payment-btn")?.addEventListener("click", recordPayment);
-  loadCashPosition();
+  try {
+    const [wageSnap, paymentsSnap] = await Promise.all([
+      getDocs(query(collection(db, "wage_entries"), where("date", ">=", WAGE_START_DATE), orderBy("date", "asc"))),
+      getDocs(query(collection(db, "wage_payments"), where("date", ">=", WAGE_START_DATE), orderBy("date", "asc")))
+    ]);
+
+    const wageByDate = new Map();
+    wageSnap.forEach(d => {
+      const w = d.data();
+      wageByDate.set(w.date || d.id, w);
+    });
+
+    const paymentRows = [];
+    paymentsSnap.forEach(d => {
+      const p = d.data();
+      paymentRows.push({ date: p.date || "", amount: p.amount || 0, note: p.note || "" });
+    });
+
+    const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
+    const rows = recentKeys.map(key => {
+      const w = wageByDate.get(key) || {};
+      const due = w.amountDue ?? DEFAULT_DAILY_WAGE;
+      let statusHtml;
+      if (w.dayOff) statusHtml = `<span class="muted mono">Day off</span>`;
+      else if ((w.paidAmount || 0) >= due && (w.paidAmount || 0) > 0) statusHtml = `<span class="mono">Ksh ${w.paidAmount} — paid (old record)</span>`;
+      else if ((w.paidAmount || 0) > 0) statusHtml = `<span class="mono">Part paid: Ksh ${w.paidAmount} / ${due}</span>`;
+      else statusHtml = `<span class="mono" style="color:var(--danger, #B23A34);">Not paid · Ksh ${due}</span>`;
+      return `
+        <div class="ledger-row" data-wage-date="${key}" style="cursor:pointer;">
+          <div class="label">${dateKeyToLabel(key)}</div>
+          ${statusHtml}
+        </div>`;
+    }).join("");
+
+    const recentPayments = paymentRows.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    const paymentHistory = recentPayments.length
+      ? recentPayments.map(p => `<div class="ledger-row"><div class="label">${dateKeyToLabel(p.date)}${p.note ? ` · ${escapeHtml(p.note)}` : ""}</div><div class="mono">+ Ksh ${p.amount.toLocaleString()}</div></div>`).join("")
+      : `<p class="muted">No wage payments recorded yet.</p>`;
+
+    box.innerHTML = `
+      <div class="wage-section-head">
+        <div>
+          <div class="label">Daily wage records</div>
+          <div class="muted">Ksh ${DEFAULT_DAILY_WAGE} per working day</div>
+        </div>
+        ${canEdit() ? `<button class="btn btn-primary btn-sm" id="record-payment-btn">+ Record payment</button>` : ""}
+      </div>
+      <div class="wage-daily-list">${rows}</div>
+      <h4 style="margin:18px 0 6px;">Payments received</h4>
+      <div>${paymentHistory}</div>
+    `;
+
+    box.querySelectorAll("[data-wage-date]").forEach(row => {
+      row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate));
+    });
+    document.getElementById("record-payment-btn")?.addEventListener("click", recordPayment);
+    loadCashPosition();
+  } catch (err) {
+    console.error("loadWages failed:", err);
+    box.innerHTML = `<p class="muted">Couldn't load daily wage records: ${escapeHtml(err.message || "Unknown error")}</p>`;
+  }
 }
 
 async function openWageDayModal(dateKey) {
