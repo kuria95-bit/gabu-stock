@@ -1210,6 +1210,10 @@ async function loadWages() {
       : `<p class="muted">No wage payments recorded yet.</p>`;
 
     box.innerHTML = `
+      <div class="alert alert-info mono" style="margin-bottom:14px; padding:14px 16px;">
+        <div style="font-size:12px; opacity:.8; margin-bottom:4px;">Still owed to me</div>
+        <div style="font-size:24px; font-weight:800;">Ksh ${owed.toLocaleString()}</div>
+      </div>
       <div class="wage-section-head">
         <div>
           <div class="label">Daily wage records</div>
