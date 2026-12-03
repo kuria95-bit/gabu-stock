@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="theme-color" content="#101114" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/gabu-192.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icons/gabu-192.svg" />
 <title>Gabu Mtumba Collection — Stock System</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -15,6 +22,7 @@
     <div class="dot-row"><span></span><span></span><span></span></div>
     <h1>Gabu Mtumba Collection</h1>
     <p class="muted" style="margin-top:0;">Stock &amp; sales tracker</p>
+    <button type="button" id="install-app" class="btn" style="width:100%;margin:8px 0 14px;display:none;">Install Gabu Stock App</button>
 
     <form id="login-form" style="text-align:left; margin-top:10px;">
       <label for="phone">Phone number</label>
@@ -30,22 +38,40 @@
   </div>
 </div>
 
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("App setup unavailable:", err)));
+  }
+  let deferredInstallPrompt;
+  const installButton = document.getElementById("install-app");
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.style.display = "block";
+  });
+  installButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installButton.style.display = "none";
+  });
+  window.addEventListener("appinstalled", () => {
+    installButton.style.display = "none";
+    deferredInstallPrompt = null;
+  });
+</script>
+
 <script type="module">
   import { firebaseConfig } from "./config.js";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-  import {
-    getAuth, signInWithEmailAndPassword
-  } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
-  import {
-    getFirestore, doc, getDoc
-  } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
 
-  // We store staff with phone-number-formatted emails, same pattern
-  // as Pro Tipsters: 07XXXXXXXX -> 07XXXXXXXX@gabu.local
   function phoneToEmail(phone) {
     const digits = phone.replace(/\s+/g, "");
     return `${digits}@gabu.local`;
@@ -67,7 +93,6 @@
 
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
-      // confirm they have a profile doc before letting them in
       const profileSnap = await getDoc(doc(db, "users", cred.user.uid));
       if (!profileSnap.exists()) {
         errorMsg.textContent = "No profile set up for this account yet. Ask the shop owner.";
