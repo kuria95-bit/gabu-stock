@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="theme-color" content="#101114" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/gabu-192.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icons/gabu-192.svg" />
 <title>Gabu Mtumba Collection — Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -18,6 +25,7 @@
       <div id="who-name">—</div>
       <div id="who-role" class="mono" style="opacity:0.8;"></div>
     </div>
+    <button type="button" id="install-app" class="btn" style="display:none;">Install app</button>
   </div>
 
   <div class="content" id="content">
@@ -33,6 +41,29 @@
   </div>
 </div>
 
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("App setup unavailable:", err)));
+  }
+  let deferredInstallPrompt;
+  const installButton = document.getElementById("install-app");
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.style.display = "inline-block";
+  });
+  installButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installButton.style.display = "none";
+  });
+  window.addEventListener("appinstalled", () => {
+    installButton.style.display = "none";
+    deferredInstallPrompt = null;
+  });
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
