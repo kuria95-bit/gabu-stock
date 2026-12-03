@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Gabu Stock",
+  "short_name": "Gabu Stock",
+  "description": "Gabu Mtumba Collection stock and sales tracker",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    { "src": "/icons/gabu-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/gabu-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
