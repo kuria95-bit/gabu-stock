@@ -1173,9 +1173,11 @@ async function loadWages() {
       }
       totalEarned += due;
       const oldPaid = Math.min(due, Number(w.paidAmount || 0));
+      // A manually corrected day keeps its exact received amount; pooled payments
+      // are allocated only to days that have not been manually reconciled.
       const remainingDue = Math.max(0, due - oldPaid);
-      const newPaid = Math.min(remainingDue, paymentPool);
-      paymentPool -= newPaid;
+      const newPaid = w.paidAmountManual ? 0 : Math.min(remainingDue, paymentPool);
+      if (!w.paidAmountManual) paymentPool -= newPaid;
       statusByDate.set(key, { dayOff: false, due, paid: oldPaid + newPaid });
     }
     const owed = Math.max(0, totalEarned - legacyPaid - paymentsReceived);
@@ -1199,7 +1201,7 @@ async function loadWages() {
       }
       const statusHtml = `<span class="wage-status ${statusClass}">${statusText}</span>`;
       return `
-        <div class="ledger-row wage-record-row" data-wage-date="${key}" style="cursor:pointer;">
+        <div class="ledger-row wage-record-row" data-wage-date="${key}" data-wage-due="${status.due}" data-wage-paid="${status.paid}" style="cursor:pointer;">
           <div class="label">${dateKeyToLabel(key)}</div>
           ${statusHtml}
         </div>`;
@@ -1228,7 +1230,7 @@ async function loadWages() {
     `;
 
     box.querySelectorAll("[data-wage-date]").forEach(row => {
-      row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate));
+      row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate, Number(row.dataset.wageDue), Number(row.dataset.wagePaid)));
     });
     box.querySelectorAll("[data-wage-payment-id]").forEach(row => {
       if (canEdit()) row.addEventListener("click", () => editWagePayment(row.dataset.wagePaymentId));
@@ -1241,40 +1243,53 @@ async function loadWages() {
   }
 }
 
-async function openWageDayModal(dateKey) {
+async function openWageDayModal(dateKey, displayedDue, displayedPaid) {
   const snap = await getDoc(doc(db, "wage_entries", dateKey));
   const w = snap.exists() ? snap.data() : { amountDue: DEFAULT_DAILY_WAGE, paidAmount: 0, dayOff: false };
-  const due = w.amountDue ?? DEFAULT_DAILY_WAGE;
+  const due = Number(w.amountDue ?? displayedDue ?? DEFAULT_DAILY_WAGE);
+  const paid = Math.min(due, Math.max(0, Number(displayedPaid ?? w.paidAmount ?? 0)));
 
   openModal(`
     <div class="modal-head"><h2>${dateKeyToLabel(dateKey)}</h2>
       <button class="modal-close" onclick="document.getElementById('modal-overlay').remove()">✕</button></div>
     <div class="alert alert-info mono">
-      ${w.dayOff ? "Marked as day off" : (w.paidAmount || 0) > 0
-        ? `Old record: Ksh ${w.paidAmount} paid of Ksh ${due} due`
-        : `Not paid · Ksh ${due} wage earned`}
+      ${w.dayOff ? "Marked as day off" : `Ksh ${paid} received · Ksh ${due} wage earned`}
     </div>
     ${canEdit() ? `
       <form id="edit-wage-day-form" style="margin-top:12px;">
         <label for="edit-wage-due">Daily wage earned (Ksh)</label>
         <input type="number" id="edit-wage-due" min="0" step="1" value="${due}" required />
-        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Save daily wage</button>
+        <label for="edit-wage-paid" style="display:block;margin-top:10px;">Amount actually received (Ksh)</label>
+        <input type="number" id="edit-wage-paid" min="0" step="1" max="${due}" value="${paid}" required />
+        <small class="muted">Enter 0 if nothing was received, or a partial amount such as 80 or 200.</small>
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Save wage and amount received</button>
       </form>
       <button class="btn btn-outline btn-sm" id="wage-toggle-off-btn" style="margin-top:10px;">${w.dayOff ? "Unmark day off" : "Mark as day off"}</button>
     ` : ""}
   `);
 
+  const dueInput = document.getElementById("edit-wage-due");
+  const paidInput = document.getElementById("edit-wage-paid");
+  dueInput?.addEventListener("input", () => {
+    paidInput.max = dueInput.value;
+    if (Number(paidInput.value) > Number(dueInput.value)) paidInput.value = dueInput.value;
+  });
+
   document.getElementById("edit-wage-day-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const newDue = Number(document.getElementById("edit-wage-due").value);
-    if (!Number.isFinite(newDue) || newDue < 0) { toast("Enter a valid daily wage"); return; }
+    const newDue = Number(dueInput.value);
+    const newPaid = Number(paidInput.value);
+    if (!Number.isFinite(newDue) || newDue < 0 || !Number.isFinite(newPaid) || newPaid < 0 || newPaid > newDue) {
+      toast("Amount received must be between Ksh 0 and the daily wage");
+      return;
+    }
     try {
       await setDoc(doc(db, "wage_entries", dateKey), {
-        date: dateKey, amountDue: newDue, paidAmount: newDue === 0 ? 0 : Math.min(Number(w.paidAmount || 0), newDue),
+        date: dateKey, amountDue: newDue, paidAmount: newPaid, paidAmountManual: true,
         dayOff: w.dayOff || false, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
       }, { merge: true });
       closeModal();
-      toast("Daily wage updated");
+      toast("Daily wage payment updated");
       loadWages();
     } catch (err) { toast("Couldn't update wage: " + err.message); }
   });
@@ -1282,7 +1297,8 @@ async function openWageDayModal(dateKey) {
   document.getElementById("wage-toggle-off-btn")?.addEventListener("click", async () => {
     await setDoc(doc(db, "wage_entries", dateKey), {
       date: dateKey, amountDue: due, paidAmount: w.paidAmount || 0,
-      dayOff: !w.dayOff, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
+      paidAmountManual: Boolean(w.paidAmountManual), dayOff: !w.dayOff,
+      updatedAt: serverTimestamp(), loggedBy: currentUser.uid
     }, { merge: true });
     closeModal();
     loadWages();
