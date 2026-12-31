@@ -1151,7 +1151,7 @@ async function loadWages() {
       const p = d.data();
       const amount = Number(p.amount || 0);
       paymentsReceived += amount;
-      paymentRows.push({ date: p.date || "", amount, note: p.note || "" });
+      paymentRows.push({ id: d.id, date: p.date || "", amount, note: p.note || "" });
     });
 
     const today = new Date();
@@ -1206,7 +1206,7 @@ async function loadWages() {
 
     const recentPayments = paymentRows.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     const paymentHistory = recentPayments.length
-      ? recentPayments.map(p => `<div class="ledger-row"><div class="label">${dateKeyToLabel(p.date)}${p.note ? ` · ${escapeHtml(p.note)}` : ""}</div><div class="mono">+ Ksh ${p.amount.toLocaleString()}</div></div>`).join("")
+      ? recentPayments.map(p => `<div class="ledger-row" data-wage-payment-id="${p.id}" style="cursor:pointer;"><div class="label">${dateKeyToLabel(p.date)}${p.note ? ` · ${escapeHtml(p.note)}` : ""}</div><div class="mono">+ Ksh ${p.amount.toLocaleString()}</div></div>`).join("")
       : `<p class="muted">No wage payments recorded yet.</p>`;
 
     box.innerHTML = `
@@ -1228,6 +1228,9 @@ async function loadWages() {
 
     box.querySelectorAll("[data-wage-date]").forEach(row => {
       row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate));
+    });
+    box.querySelectorAll("[data-wage-payment-id]").forEach(row => {
+      if (canEdit()) row.addEventListener("click", () => editWagePayment(row.dataset.wagePaymentId));
     });
     document.getElementById("record-payment-btn")?.addEventListener("click", recordPayment);
     loadCashPosition();
@@ -1251,9 +1254,29 @@ async function openWageDayModal(dateKey) {
         : `Not paid · Ksh ${due} wage earned`}
     </div>
     ${canEdit() ? `
+      <form id="edit-wage-day-form" style="margin-top:12px;">
+        <label for="edit-wage-due">Daily wage earned (Ksh)</label>
+        <input type="number" id="edit-wage-due" min="0" step="1" value="${due}" required />
+        <button type="submit" class="btn btn-primary" style="margin-top:10px;">Save daily wage</button>
+      </form>
       <button class="btn btn-outline btn-sm" id="wage-toggle-off-btn" style="margin-top:10px;">${w.dayOff ? "Unmark day off" : "Mark as day off"}</button>
     ` : ""}
   `);
+
+  document.getElementById("edit-wage-day-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const newDue = Number(document.getElementById("edit-wage-due").value);
+    if (!Number.isFinite(newDue) || newDue < 0) { toast("Enter a valid daily wage"); return; }
+    try {
+      await setDoc(doc(db, "wage_entries", dateKey), {
+        date: dateKey, amountDue: newDue, paidAmount: w.paidAmount || 0,
+        dayOff: w.dayOff || false, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
+      }, { merge: true });
+      closeModal();
+      toast("Daily wage updated");
+      loadWages();
+    } catch (err) { toast("Couldn't update wage: " + err.message); }
+  });
 
   document.getElementById("wage-toggle-off-btn")?.addEventListener("click", async () => {
     await setDoc(doc(db, "wage_entries", dateKey), {
@@ -1262,6 +1285,54 @@ async function openWageDayModal(dateKey) {
     }, { merge: true });
     closeModal();
     loadWages();
+  });
+}
+
+async function editWagePayment(paymentId) {
+  const snap = await getDoc(doc(db, "wage_payments", paymentId));
+  if (!snap.exists()) { toast("Payment not found"); loadWages(); return; }
+  const p = snap.data();
+  openModal(`
+    <div class="modal-head">
+      <h2>Edit payment received</h2>
+      <button class="modal-close" id="close-edit-payment-modal">✕</button>
+    </div>
+    <form id="edit-wage-payment-form">
+      <label for="edit-wage-payment-amount">Amount received (Ksh)</label>
+      <input type="number" id="edit-wage-payment-amount" min="1" step="1" value="${Number(p.amount || 0)}" required />
+      <label for="edit-wage-payment-date">Date received</label>
+      <input type="date" id="edit-wage-payment-date" value="${escapeHtml(p.date || todayKey())}" max="${todayKey()}" required />
+      <label for="edit-wage-payment-note">Note (optional)</label>
+      <input type="text" id="edit-wage-payment-note" value="${escapeHtml(p.note || "")}" />
+      <div class="spacer"></div>
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <button type="button" class="btn btn-outline" id="delete-wage-payment-btn" style="margin-top:8px;">Delete payment</button>
+    </form>
+  `);
+  document.getElementById("close-edit-payment-modal")?.addEventListener("click", closeModal);
+  document.getElementById("edit-wage-payment-form")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const amount = Number(document.getElementById("edit-wage-payment-amount").value);
+    const date = document.getElementById("edit-wage-payment-date").value;
+    const note = document.getElementById("edit-wage-payment-note").value.trim();
+    if (!Number.isFinite(amount) || amount <= 0 || !date) { toast("Enter a valid amount and date"); return; }
+    try {
+      await updateDoc(doc(db, "wage_payments", paymentId), {
+        amount, date, note, updatedAt: serverTimestamp(), updatedBy: currentUser.uid
+      });
+      closeModal();
+      toast("Payment updated");
+      loadWages();
+    } catch (err) { toast("Couldn't update payment: " + err.message); }
+  });
+  document.getElementById("delete-wage-payment-btn")?.addEventListener("click", async () => {
+    if (!window.confirm("Delete this wage payment? This will change the outstanding balance.")) return;
+    try {
+      await deleteDoc(doc(db, "wage_payments", paymentId));
+      closeModal();
+      toast("Payment deleted");
+      loadWages();
+    } catch (err) { toast("Couldn't delete payment: " + err.message); }
   });
 }
 
