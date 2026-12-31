@@ -1158,29 +1158,38 @@ async function loadWages() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const startDate = new Date(WAGE_START_DATE + "T00:00:00");
-    let totalEarned = 0;
     const statusByDate = new Map();
     let paymentPool = paymentsReceived;
+    let outstandingBeforePayments = 0;
 
-    // Apply separately recorded payments to the oldest outstanding wage days first.
+    // First account for the amount entered against each individual day.
+    // Then distribute separately recorded lump-sum payments oldest outstanding day first.
     for (let d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
       const key = toDateKey(d);
       const w = wageByDate.get(key) || {};
-      const due = Number(w.amountDue ?? DEFAULT_DAILY_WAGE);
+      const due = Math.max(0, Number(w.amountDue ?? DEFAULT_DAILY_WAGE));
       if (w.dayOff) {
-        statusByDate.set(key, { dayOff: true, due, paid: 0 });
+        statusByDate.set(key, { dayOff: true, due, paid: 0, pooledPaid: 0 });
         continue;
       }
-      totalEarned += due;
-      const oldPaid = Math.min(due, Number(w.paidAmount || 0));
-      // A manually corrected day keeps its exact received amount; pooled payments
-      // are allocated only to days that have not been manually reconciled.
-      const remainingDue = Math.max(0, due - oldPaid);
-      const newPaid = w.paidAmountManual ? 0 : Math.min(remainingDue, paymentPool);
-      if (!w.paidAmountManual) paymentPool -= newPaid;
-      statusByDate.set(key, { dayOff: false, due, paid: oldPaid + newPaid });
+      const dailyPaid = Math.min(due, Math.max(0, Number(w.paidAmount || 0)));
+      outstandingBeforePayments += Math.max(0, due - dailyPaid);
+      statusByDate.set(key, { dayOff: false, due, paid: dailyPaid, pooledPaid: 0 });
     }
-    const owed = Math.max(0, totalEarned - legacyPaid - paymentsReceived);
+
+    // Any separately recorded payment clears the oldest remaining balances,
+    // including days that were previously marked as partly paid.
+    for (let d = new Date(startDate); d <= today && paymentPool > 0; d.setDate(d.getDate() + 1)) {
+      const key = toDateKey(d);
+      const status = statusByDate.get(key);
+      if (!status || status.dayOff) continue;
+      const remainingDue = Math.max(0, status.due - status.paid);
+      const applied = Math.min(remainingDue, paymentPool);
+      status.paid += applied;
+      status.pooledPaid = applied;
+      paymentPool -= applied;
+    }
+    const owed = Math.max(0, outstandingBeforePayments - paymentsReceived);
 
     const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
     const rows = recentKeys.map(key => {
@@ -1201,7 +1210,7 @@ async function loadWages() {
       }
       const statusHtml = `<span class="wage-status ${statusClass}">${statusText}</span>`;
       return `
-        <div class="ledger-row wage-record-row" data-wage-date="${key}" data-wage-due="${status.due}" data-wage-paid="${status.paid}" style="cursor:pointer;">
+        <div class="ledger-row wage-record-row" data-wage-date="${key}" data-wage-due="${status.due}" data-wage-paid="${status.paid}" data-wage-pooled="${status.pooledPaid || 0}" style="cursor:pointer;">
           <div class="label">${dateKeyToLabel(key)}</div>
           ${statusHtml}
         </div>`;
@@ -1230,7 +1239,7 @@ async function loadWages() {
     `;
 
     box.querySelectorAll("[data-wage-date]").forEach(row => {
-      row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate, Number(row.dataset.wageDue), Number(row.dataset.wagePaid)));
+      row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate, Number(row.dataset.wageDue), Number(row.dataset.wagePaid), Number(row.dataset.wagePooled || 0)));
     });
     box.querySelectorAll("[data-wage-payment-id]").forEach(row => {
       if (canEdit()) row.addEventListener("click", () => editWagePayment(row.dataset.wagePaymentId));
@@ -1243,7 +1252,7 @@ async function loadWages() {
   }
 }
 
-async function openWageDayModal(dateKey, displayedDue, displayedPaid) {
+async function openWageDayModal(dateKey, displayedDue, displayedPaid, pooledPaid = 0) {
   const snap = await getDoc(doc(db, "wage_entries", dateKey));
   const w = snap.exists() ? snap.data() : { amountDue: DEFAULT_DAILY_WAGE, paidAmount: 0, dayOff: false };
   const due = Number(w.amountDue ?? displayedDue ?? DEFAULT_DAILY_WAGE);
@@ -1285,7 +1294,7 @@ async function openWageDayModal(dateKey, displayedDue, displayedPaid) {
     }
     try {
       await setDoc(doc(db, "wage_entries", dateKey), {
-        date: dateKey, amountDue: newDue, paidAmount: newPaid, paidAmountManual: true,
+        date: dateKey, amountDue: newDue, paidAmount: Math.max(0, newPaid - Math.min(newPaid, pooledPaid)), paidAmountManual: true,
         dayOff: w.dayOff || false, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
       }, { merge: true });
       closeModal();
