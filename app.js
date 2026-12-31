@@ -1315,8 +1315,8 @@ async function openWageDayModal(dateKey, displayedDue, displayedPaid, pooledPaid
 
   document.getElementById("wage-toggle-off-btn")?.addEventListener("click", async () => {
     await setDoc(doc(db, "wage_entries", dateKey), {
-      date: dateKey, amountDue: due, paidAmount: w.paidAmount || 0,
-      paidAmountManual: Boolean(w.paidAmountManual), dayOff: !w.dayOff,
+      date: dateKey, amountDue: due, paidAmount: 0,
+      paidAmountManual: false, dayOff: !w.dayOff,
       updatedAt: serverTimestamp(), loggedBy: currentUser.uid
     }, { merge: true });
     closeModal();
