@@ -1162,36 +1162,44 @@ async function loadWages() {
     const startDate = new Date(WAGE_START_DATE + "T00:00:00");
     const statusByDate = new Map();
     let paymentPool = paymentsReceived;
-    let outstandingBeforePayments = 0;
 
-    // First account for the amount entered against each individual day.
-    // Then distribute separately recorded lump-sum payments oldest outstanding day first.
+    // Daily amounts explicitly corrected by the owner are fixed allocations.
+    // Lump-sum payments are distributed only to days without a manual override,
+    // so an edited 0/300 day cannot immediately become paid again.
     for (let d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
       const key = toDateKey(d);
       const w = wageByDate.get(key) || {};
       const due = Math.max(0, Number(w.amountDue ?? DEFAULT_DAILY_WAGE));
       if (w.dayOff) {
-        statusByDate.set(key, { dayOff: true, due, paid: 0, pooledPaid: 0 });
+        statusByDate.set(key, { dayOff: true, due, paid: 0, pooledPaid: 0, manual: false });
         continue;
       }
       const dailyPaid = Math.min(due, Math.max(0, Number(w.paidAmount || 0)));
-      outstandingBeforePayments += Math.max(0, due - dailyPaid);
-      statusByDate.set(key, { dayOff: false, due, paid: dailyPaid, pooledPaid: 0 });
+      statusByDate.set(key, {
+        dayOff: false, due, paid: dailyPaid, pooledPaid: 0,
+        manual: Boolean(w.paidAmountManual)
+      });
     }
 
-    // Any separately recorded payment clears the oldest remaining balances,
-    // including days that were previously marked as partly paid.
+    // Apply the recorded lump-sum payments once, oldest eligible day first.
     for (let d = new Date(startDate); d <= today && paymentPool > 0; d.setDate(d.getDate() + 1)) {
       const key = toDateKey(d);
       const status = statusByDate.get(key);
-      if (!status || status.dayOff) continue;
+      if (!status || status.dayOff || status.manual) continue;
       const remainingDue = Math.max(0, status.due - status.paid);
       const applied = Math.min(remainingDue, paymentPool);
       status.paid += applied;
       status.pooledPaid = applied;
       paymentPool -= applied;
     }
-    const owed = Math.max(0, outstandingBeforePayments - paymentsReceived);
+
+    // The remaining pool is still owed only if it could not cover all eligible days.
+    // Manual day amounts are treated as allocations of the same payment history,
+    // not as extra money to subtract a second time.
+    let owed = 0;
+    for (const status of statusByDate.values()) {
+      if (!status.dayOff) owed += Math.max(0, status.due - status.paid);
+    }
 
     const recentKeys = recentDateKeys(WAGE_WINDOW_DAYS);
     const rows = recentKeys.map(key => {
@@ -1296,7 +1304,7 @@ async function openWageDayModal(dateKey, displayedDue, displayedPaid, pooledPaid
     }
     try {
       await setDoc(doc(db, "wage_entries", dateKey), {
-        date: dateKey, amountDue: newDue, paidAmount: Math.max(0, newPaid - Math.min(newPaid, pooledPaid)), paidAmountManual: true,
+        date: dateKey, amountDue: newDue, paidAmount: newPaid, paidAmountManual: true,
         dayOff: w.dayOff || false, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
       }, { merge: true });
       closeModal();
