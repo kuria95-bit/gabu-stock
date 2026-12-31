@@ -1,4 +1,4 @@
-const CACHE_NAME = "gabu-stock-shell-v1";
+const CACHE_NAME = "gabu-stock-shell-v2";
 const APP_SHELL = ["/", "/index.html", "/dashboard.html", "/style.css", "/app.js", "/config.js", "/manifest.webmanifest", "/icons/gabu-192.svg", "/icons/gabu-512.svg"];
 
 self.addEventListener("install", (event) => {
