@@ -1187,7 +1187,7 @@ async function loadWages() {
       if (status.dayOff) {
         statusClass = "wage-status-off";
         statusText = "Day off";
-      } else if (status.paid >= status.due) {
+      } else if (status.due > 0 && status.paid >= status.due) {
         statusClass = "wage-status-paid";
         statusText = "✓ Fully paid";
       } else if (status.paid > 0) {
@@ -1270,7 +1270,7 @@ async function openWageDayModal(dateKey) {
     if (!Number.isFinite(newDue) || newDue < 0) { toast("Enter a valid daily wage"); return; }
     try {
       await setDoc(doc(db, "wage_entries", dateKey), {
-        date: dateKey, amountDue: newDue, paidAmount: w.paidAmount || 0,
+        date: dateKey, amountDue: newDue, paidAmount: newDue === 0 ? 0 : Math.min(Number(w.paidAmount || 0), newDue),
         dayOff: w.dayOff || false, updatedAt: serverTimestamp(), loggedBy: currentUser.uid
       }, { merge: true });
       closeModal();
