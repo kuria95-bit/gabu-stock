@@ -93,8 +93,9 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-function isOwner() { return profile?.role === "owner"; }
-function canEdit() { return profile?.role === "owner" || profile?.role === "editor"; }
+function normalizedRole() { return String(profile?.role || "").trim().toLowerCase(); }
+function isOwner() { return normalizedRole() === "owner"; }
+function canEdit() { return ["owner", "editor"].includes(normalizedRole()); }
 
 // ---------- Live Firestore listeners ----------
 
