@@ -96,6 +96,8 @@ onAuthStateChanged(auth, async (user) => {
 function normalizedRole() { return String(profile?.role || "").trim().toLowerCase(); }
 function isOwner() { return normalizedRole() === "owner"; }
 function canEdit() { return ["owner", "editor"].includes(normalizedRole()); }
+// Wage records are the owner's personal wage ledger; staff/editor accounts are read-only.
+function canManageWages() { return isOwner(); }
 
 // ---------- Live Firestore listeners ----------
 
@@ -1231,7 +1233,7 @@ async function loadWages() {
           <div class="label">Daily wage records</div>
           <div class="muted">Ksh ${DEFAULT_DAILY_WAGE} per working day</div>
         </div>
-        ${canEdit() ? `<button class="btn btn-primary btn-sm" id="record-payment-btn">+ Record payment</button>` : ""}
+        ${canManageWages() ? `<button class="btn btn-primary btn-sm" id="record-payment-btn">+ Record payment</button>` : ""}
       </div>
       <div class="wage-daily-list">${rows}</div>
       <h4 style="margin:18px 0 6px;">Payments received</h4>
@@ -1242,7 +1244,7 @@ async function loadWages() {
       row.addEventListener("click", () => openWageDayModal(row.dataset.wageDate, Number(row.dataset.wageDue), Number(row.dataset.wagePaid), Number(row.dataset.wagePooled || 0)));
     });
     box.querySelectorAll("[data-wage-payment-id]").forEach(row => {
-      if (canEdit()) row.addEventListener("click", () => editWagePayment(row.dataset.wagePaymentId));
+      if (canManageWages()) row.addEventListener("click", () => editWagePayment(row.dataset.wagePaymentId));
     });
     document.getElementById("record-payment-btn")?.addEventListener("click", recordPayment);
     loadCashPosition();
@@ -1264,7 +1266,7 @@ async function openWageDayModal(dateKey, displayedDue, displayedPaid, pooledPaid
     <div class="alert alert-info mono">
       ${w.dayOff ? "Marked as day off" : `Ksh ${paid} received · Ksh ${due} wage earned`}
     </div>
-    ${canEdit() ? `
+    ${canManageWages() ? `
       <form id="edit-wage-day-form" style="margin-top:12px;">
         <label for="edit-wage-due">Daily wage earned (Ksh)</label>
         <input type="number" id="edit-wage-due" min="0" step="1" value="${due}" required />
